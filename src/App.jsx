@@ -46,10 +46,17 @@ function formatCurrentTime() {
 /**
  * Pass real Trello board data via `boardData` prop or wire `onSyncBoard` to load it asynchronously.
  */
-export default function App({ initialBoardData = EMPTY_BOARD_DATA, onSyncBoard }) {
+export default function App({
+  initialBoardData = EMPTY_BOARD_DATA,
+  onSyncBoard,
+  trelloClient,
+  initialViewOverride,
+}) {
   const [boardData, setBoardData] = useState(initialBoardData);
   const [defaultView, setDefaultView] = useState(readSavedDefaultView);
-  const [activeView, setActiveView] = useState(() => readSavedDefaultView());
+  const [activeView, setActiveView] = useState(() =>
+    VALID_VIEWS.includes(initialViewOverride) ? initialViewOverride : readSavedDefaultView()
+  );
   const [autoRefresh, setAutoRefresh] = useState(readSavedAutoRefresh);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastRefreshedLabel, setLastRefreshedLabel] = useState(
@@ -139,6 +146,14 @@ export default function App({ initialBoardData = EMPTY_BOARD_DATA, onSyncBoard }
     [isRefreshing, onSyncBoard, showToast]
   );
 
+  const initialLoadRef = useRef(false);
+
+  useEffect(() => {
+    if (initialLoadRef.current || typeof onSyncBoard !== 'function') return;
+    initialLoadRef.current = true;
+    handleRefresh(true);
+  }, [onSyncBoard, handleRefresh]);
+
   useEffect(() => {
     if (!autoRefresh || isClosed || typeof onSyncBoard !== 'function') return undefined;
     const intervalId = setInterval(() => {
@@ -164,6 +179,10 @@ export default function App({ initialBoardData = EMPTY_BOARD_DATA, onSyncBoard }
   };
 
   const handleClosePowerUp = () => {
+    if (trelloClient && typeof trelloClient.closeModal === 'function') {
+      trelloClient.closeModal();
+      return;
+    }
     setIsClosed(true);
     setMobileMenuOpen(false);
   };
