@@ -1,0 +1,316 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Menu } from 'lucide-react';
+import Sidebar from './components/Sidebar.jsx';
+import CardDetailModal from './components/CardDetailModal.jsx';
+import { BrandLogo } from './components/Icons.jsx';
+import OverviewView from './views/OverviewView.jsx';
+import DeadlineClashesView from './views/DeadlineClashesView.jsx';
+import ByMemberView from './views/ByMemberView.jsx';
+import OverdueUpcomingView from './views/OverdueUpcomingView.jsx';
+import SettingsView from './views/SettingsView.jsx';
+import { EMPTY_BOARD_DATA, computeKpis } from './data/constants.js';
+
+const STORAGE_KEYS = {
+  defaultView: 'dcf_default_view',
+  autoRefresh: 'dcf_auto_refresh',
+};
+
+const VALID_VIEWS = ['overview', 'clashes', 'members', 'overdue', 'settings'];
+
+function readSavedDefaultView() {
+  try {
+    const val = window.localStorage.getItem(STORAGE_KEYS.defaultView);
+    return VALID_VIEWS.includes(val) ? val : 'overview';
+  } catch {
+    return 'overview';
+  }
+}
+
+function readSavedAutoRefresh() {
+  try {
+    const val = window.localStorage.getItem(STORAGE_KEYS.autoRefresh);
+    return val === null ? true : val === 'true';
+  } catch {
+    return true;
+  }
+}
+
+function formatCurrentTime() {
+  try {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Pass real Trello board data via `boardData` prop or wire `onSyncBoard` to load it asynchronously.
+ */
+export default function App({ initialBoardData = EMPTY_BOARD_DATA, onSyncBoard }) {
+  const [boardData, setBoardData] = useState(initialBoardData);
+  const [defaultView, setDefaultView] = useState(readSavedDefaultView);
+  const [activeView, setActiveView] = useState(() => readSavedDefaultView());
+  const [autoRefresh, setAutoRefresh] = useState(readSavedAutoRefresh);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastRefreshedLabel, setLastRefreshedLabel] = useState(
+    initialBoardData?.lastSynced || ''
+  );
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isClosed, setIsClosed] = useState(false);
+  const [selectedCard, setSelectedCard] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  const [clashFocusId, setClashFocusId] = useState(null);
+  const [memberFocusId, setMemberFocusId] = useState(null);
+  const [overdueTab, setOverdueTab] = useState('upcoming');
+  const [navVersion, setNavVersion] = useState(0);
+
+  const toastTimerRef = useRef(null);
+
+  const kpis = useMemo(() => computeKpis(boardData), [boardData]);
+
+  const showToast = useCallback((message) => {
+    setToast(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const handleChangeDefaultView = (viewId) => {
+    setDefaultView(viewId);
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.defaultView, viewId);
+    } catch {
+      // Ignore storage quota errors
+    }
+    const labelMap = {
+      overview: 'Overview',
+      clashes: 'Deadline Clashes',
+      members: 'By Member',
+      overdue: 'Overdue & Upcoming',
+    };
+    showToast(`Default view set to ${labelMap[viewId] || viewId}`);
+  };
+
+  const handleToggleAutoRefresh = () => {
+    setAutoRefresh((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(STORAGE_KEYS.autoRefresh, String(next));
+      } catch {
+        // Ignore storage errors
+      }
+      showToast(next ? 'Auto Refresh enabled' : 'Auto Refresh paused');
+      return next;
+    });
+  };
+
+  const handleRefresh = useCallback(
+    async (silent = false) => {
+      if (isRefreshing) return;
+      setIsRefreshing(true);
+
+      try {
+        if (typeof onSyncBoard === 'function') {
+          const updated = await onSyncBoard();
+          if (updated) {
+            setBoardData(updated);
+          }
+          setLastRefreshedLabel(formatCurrentTime());
+          if (!silent) {
+            showToast('Board checklist data refreshed');
+          }
+        } else if (!silent) {
+          showToast('No Trello board connected yet');
+        }
+      } catch {
+        if (!silent) {
+          showToast('Failed to refresh board data');
+        }
+      } finally {
+        setTimeout(() => setIsRefreshing(false), 350);
+      }
+    },
+    [isRefreshing, onSyncBoard, showToast]
+  );
+
+  useEffect(() => {
+    if (!autoRefresh || isClosed || typeof onSyncBoard !== 'function') return undefined;
+    const intervalId = setInterval(() => {
+      handleRefresh(true);
+    }, 60000);
+    return () => clearInterval(intervalId);
+  }, [autoRefresh, isClosed, onSyncBoard, handleRefresh]);
+
+  const handleNavigate = (viewId, options = {}) => {
+    if (options.tab) setOverdueTab(options.tab);
+    if (options.clashId) setClashFocusId(options.clashId);
+    if (options.memberId) setMemberFocusId(options.memberId);
+    setActiveView(viewId);
+    setNavVersion((v) => v + 1);
+  };
+
+  const handleSelectClash = (clashId) => {
+    handleNavigate('clashes', { clashId });
+  };
+
+  const handleSelectMember = (memberId) => {
+    handleNavigate('members', { memberId });
+  };
+
+  const handleClosePowerUp = () => {
+    setIsClosed(true);
+    setMobileMenuOpen(false);
+  };
+
+  const handleRelaunch = () => {
+    setIsClosed(false);
+    setActiveView(defaultView);
+    setNavVersion((v) => v + 1);
+  };
+
+  if (isClosed) {
+    return (
+      <div className="app-shell">
+        <div className="closed-state">
+          <div className="closed-card">
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <BrandLogo />
+            </div>
+            <h2>Power-Up Closed</h2>
+            <p>
+              Deadline Collision Finder has been minimized. Relaunch anytime to open your
+              saved default view.
+            </p>
+            <button type="button" className="btn-primary" onClick={handleRelaunch}>
+              Relaunch Power-Up
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="app-shell">
+      {/* Mobile Top Bar */}
+      <div className="mobile-topbar">
+        <div className="mobile-brand">
+          <span style={{ display: 'inline-flex', width: 28, height: 24, overflow: 'hidden' }}>
+            <svg width="28" height="24" viewBox="0 0 64 58" fill="none">
+              <rect x="8" y="12" width="38" height="36" rx="8" fill="#fff" stroke="#0A5C49" strokeWidth="4" />
+              <path d="M44.8 18L33 34.5H41.2L37.5 49.5L53 31H44.2L48.5 18H44.8Z" fill="#FBBF24" />
+            </svg>
+          </span>
+          <span>Deadline Collision Finder</span>
+        </div>
+        <button
+          type="button"
+          className="mobile-menu-btn"
+          onClick={() => setMobileMenuOpen(true)}
+          aria-label="Open navigation menu"
+        >
+          <Menu size={19} />
+        </button>
+      </div>
+
+      <Sidebar
+        activeView={activeView}
+        onSelectView={(viewId) => handleNavigate(viewId)}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+      />
+
+      <main className="main-content">
+        {activeView === 'overview' && (
+          <OverviewView
+            boardData={boardData}
+            kpis={kpis}
+            onNavigate={handleNavigate}
+            onSelectClash={handleSelectClash}
+            onSelectMember={handleSelectMember}
+            isRefreshing={isRefreshing}
+            autoRefresh={autoRefresh}
+            onRefresh={() => handleRefresh(false)}
+            onClose={handleClosePowerUp}
+          />
+        )}
+
+        {activeView === 'clashes' && (
+          <DeadlineClashesView
+            key={`clashes-${clashFocusId || 'none'}-${navVersion}`}
+            boardData={boardData}
+            kpis={kpis}
+            initialExpandedId={clashFocusId}
+            onOpenCard={setSelectedCard}
+            isRefreshing={isRefreshing}
+            autoRefresh={autoRefresh}
+            onRefresh={() => handleRefresh(false)}
+            onClose={handleClosePowerUp}
+          />
+        )}
+
+        {activeView === 'members' && (
+          <ByMemberView
+            key={`members-${memberFocusId || 'none'}-${navVersion}`}
+            boardData={boardData}
+            kpis={kpis}
+            initialExpandedId={memberFocusId}
+            onOpenCard={setSelectedCard}
+            isRefreshing={isRefreshing}
+            autoRefresh={autoRefresh}
+            onRefresh={() => handleRefresh(false)}
+            onClose={handleClosePowerUp}
+          />
+        )}
+
+        {activeView === 'overdue' && (
+          <OverdueUpcomingView
+            key={`overdue-${overdueTab}-${navVersion}`}
+            boardData={boardData}
+            kpis={kpis}
+            initialTab={overdueTab}
+            onOpenCard={setSelectedCard}
+            isRefreshing={isRefreshing}
+            autoRefresh={autoRefresh}
+            onRefresh={() => handleRefresh(false)}
+            onClose={handleClosePowerUp}
+          />
+        )}
+
+        {activeView === 'settings' && (
+          <SettingsView
+            boardName={boardData?.boardName}
+            defaultView={defaultView}
+            onChangeDefaultView={handleChangeDefaultView}
+            autoRefresh={autoRefresh}
+            onToggleAutoRefresh={handleToggleAutoRefresh}
+            lastRefreshedLabel={lastRefreshedLabel}
+            isRefreshing={isRefreshing}
+            onRefresh={() => handleRefresh(false)}
+            onClose={handleClosePowerUp}
+          />
+        )}
+      </main>
+
+      <CardDetailModal
+        card={selectedCard}
+        boardName={boardData?.boardName}
+        onClose={() => setSelectedCard(null)}
+        onNotify={showToast}
+      />
+
+      {toast && (
+        <div className="toast" role="status" aria-live="polite">
+          <span className="toast-dot" />
+          <span>{toast}</span>
+        </div>
+      )}
+    </div>
+  );
+}
