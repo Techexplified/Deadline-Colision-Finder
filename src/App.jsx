@@ -201,12 +201,7 @@ export default function App({ initialBoardData = EMPTY_BOARD_DATA, onSyncBoard }
       {/* Mobile Top Bar */}
       <div className="mobile-topbar">
         <div className="mobile-brand">
-          <span style={{ display: 'inline-flex', width: 28, height: 24, overflow: 'hidden' }}>
-            <svg width="28" height="24" viewBox="0 0 64 58" fill="none">
-              <rect x="8" y="12" width="38" height="36" rx="8" fill="#fff" stroke="#0A5C49" strokeWidth="4" />
-              <path d="M44.8 18L33 34.5H41.2L37.5 49.5L53 31H44.2L48.5 18H44.8Z" fill="#FBBF24" />
-            </svg>
-          </span>
+          <BrandLogo size={28} />
           <span>Deadline Collision Finder</span>
         </div>
         <button

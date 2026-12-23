@@ -137,12 +137,13 @@ select {
 }
 
 .sidebar-logo-wrap {
-  width: 68px;
-  height: 60px;
+  width: 72px;
+  height: 72px;
   display: flex;
   align-items: center;
   justify-content: center;
   margin-bottom: 10px;
+  filter: drop-shadow(0 6px 14px rgba(11, 34, 48, 0.08));
   transition: transform 0.2s ease;
 }
 
