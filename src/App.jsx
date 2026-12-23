@@ -9,6 +9,11 @@ import ByMemberView from './views/ByMemberView.jsx';
 import OverdueUpcomingView from './views/OverdueUpcomingView.jsx';
 import SettingsView from './views/SettingsView.jsx';
 import { EMPTY_BOARD_DATA, computeKpis } from './data/constants.js';
+import {
+  authorizeTrelloRestApi,
+  hasTrelloAppKey,
+  isTrelloRestAuthorized,
+} from './trello/trelloService.js';
 
 const STORAGE_KEYS = {
   defaultView: 'dcf_default_view',
@@ -66,6 +71,7 @@ export default function App({
   const [isClosed, setIsClosed] = useState(false);
   const [selectedCard, setSelectedCard] = useState(null);
   const [toast, setToast] = useState(null);
+  const [checklistsAuthorized, setChecklistsAuthorized] = useState(false);
 
   const [clashFocusId, setClashFocusId] = useState(null);
   const [memberFocusId, setMemberFocusId] = useState(null);
@@ -151,8 +157,23 @@ export default function App({
   useEffect(() => {
     if (initialLoadRef.current || typeof onSyncBoard !== 'function') return;
     initialLoadRef.current = true;
+    if (trelloClient && hasTrelloAppKey()) {
+      isTrelloRestAuthorized(trelloClient).then((ok) => setChecklistsAuthorized(ok));
+    }
     handleRefresh(true);
-  }, [onSyncBoard, handleRefresh]);
+  }, [onSyncBoard, handleRefresh, trelloClient]);
+
+  const handleAuthorizeChecklists = async () => {
+    if (!trelloClient) return;
+    const ok = await authorizeTrelloRestApi(trelloClient);
+    setChecklistsAuthorized(ok);
+    if (ok) {
+      showToast('Checklist sync authorized');
+      handleRefresh(false);
+    } else {
+      showToast('Authorization was cancelled');
+    }
+  };
 
   useEffect(() => {
     if (!autoRefresh || isClosed || typeof onSyncBoard !== 'function') return undefined;
@@ -308,6 +329,9 @@ export default function App({
             isRefreshing={isRefreshing}
             onRefresh={() => handleRefresh(false)}
             onClose={handleClosePowerUp}
+            canAuthorizeChecklists={Boolean(trelloClient) && hasTrelloAppKey()}
+            checklistsAuthorized={checklistsAuthorized}
+            onAuthorizeChecklists={handleAuthorizeChecklists}
           />
         )}
       </main>

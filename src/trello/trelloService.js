@@ -1,4 +1,7 @@
-// Trello Power-Up connector + live board data transformer (no dummy data).
+// Trello Power-Up connector + live board data transformer (no dummy data, no hardcoded tokens).
+
+const TRELLO_APP_KEY = import.meta.env.VITE_TRELLO_API_KEY || '';
+const TRELLO_APP_NAME = 'Deadline Collision Finder';
 
 const AVATAR_PALETTES = [
   { bg: '#cff5dc', color: '#166534' },
@@ -44,6 +47,18 @@ function getInitials(fullName) {
   return parts[0].charAt(0).toUpperCase();
 }
 
+function getPowerUpOptions() {
+  if (!TRELLO_APP_KEY) return undefined;
+  return {
+    appKey: TRELLO_APP_KEY,
+    appName: TRELLO_APP_NAME,
+  };
+}
+
+export function hasTrelloAppKey() {
+  return Boolean(TRELLO_APP_KEY);
+}
+
 export function isEmbeddedInIframe() {
   try {
     return window.self !== window.top;
@@ -74,7 +89,7 @@ export function getTrelloIframeClient() {
   if (typeof window === 'undefined' || !window.TrelloPowerUp) return null;
   if (!isTrelloModalView()) return null;
   try {
-    return window.TrelloPowerUp.iframe();
+    return window.TrelloPowerUp.iframe(getPowerUpOptions());
   } catch {
     return null;
   }
@@ -82,7 +97,7 @@ export function getTrelloIframeClient() {
 
 /**
  * Initialize the hidden Trello Power-Up connector iframe.
- * Adds the "Deadline Collision Finder" board button and Settings action.
+ * Adds the "Deadline Collision Finder" board button, Settings action, and overdue card badge.
  */
 export function initializeTrelloConnector() {
   if (typeof window === 'undefined' || !window.TrelloPowerUp) return false;
@@ -90,60 +105,63 @@ export function initializeTrelloConnector() {
 
   const iconUrl = `${window.location.origin}/favicon.svg`;
 
-  window.TrelloPowerUp.initialize({
-    'board-buttons': function () {
-      return [
-        {
-          icon: {
-            dark: iconUrl,
-            light: iconUrl,
+  window.TrelloPowerUp.initialize(
+    {
+      'board-buttons': function () {
+        return [
+          {
+            icon: {
+              dark: iconUrl,
+              light: iconUrl,
+            },
+            text: 'Deadline Collision Finder',
+            callback: function (t) {
+              return t.modal({
+                title: 'Deadline Collision Finder',
+                url: `${window.location.origin}/?modal=true`,
+                fullscreen: true,
+              });
+            },
           },
-          text: 'Deadline Collision Finder',
-          callback: function (t) {
-            return t.modal({
-              title: 'Deadline Collision Finder',
-              url: `${window.location.origin}/?modal=true`,
-              fullscreen: true,
-            });
-          },
-        },
-      ];
-    },
-    'show-settings': function (t) {
-      return t.modal({
-        title: 'Deadline Collision Finder — Settings',
-        url: `${window.location.origin}/?modal=true&tab=settings`,
-        fullscreen: true,
-      });
-    },
-    'card-badges': function (t) {
-      return t
-        .card('due', 'dueComplete', 'idMembers')
-        .then(function (card) {
-          if (!card.due || card.dueComplete) return [];
-          const dueDate = getStartOfDay(new Date(card.due));
-          const today = getStartOfDay(new Date());
-          if (dueDate < today) {
-            return [
-              {
-                text: 'Overdue',
-                color: 'red',
-              },
-            ];
-          }
-          return [];
-        })
-        .catch(function () {
-          return [];
+        ];
+      },
+      'show-settings': function (t) {
+        return t.modal({
+          title: 'Deadline Collision Finder — Settings',
+          url: `${window.location.origin}/?modal=true&tab=settings`,
+          fullscreen: true,
         });
+      },
+      'card-badges': function (t) {
+        return t
+          .card('due', 'dueComplete')
+          .then(function (card) {
+            if (!card.due || card.dueComplete) return [];
+            const dueDate = getStartOfDay(new Date(card.due));
+            const today = getStartOfDay(new Date());
+            if (dueDate < today) {
+              return [
+                {
+                  text: 'Overdue',
+                  color: 'red',
+                },
+              ];
+            }
+            return [];
+          })
+          .catch(function () {
+            return [];
+          });
+      },
     },
-  });
+    getPowerUpOptions()
+  );
 
   return true;
 }
 
 /**
- * Transform live Trello board, lists, and cards into the dashboard data shape.
+ * Transform live Trello board, lists, and cards (plus optional checklists) into the dashboard data shape.
  */
 export function transformTrelloData({ board, lists = [], cards = [] }) {
   const highPressureThreshold = 6;
@@ -167,14 +185,12 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
 
   const memberById = Object.fromEntries(boardMembers.map((m) => [m.id, m]));
 
-  const activeCards = cards.filter((c) => Boolean(c.due) && !c.dueComplete);
   const overdueCards = [];
   const upcomingCards = [];
   const memberCards = {};
   const clashBuckets = new Map();
   const dailyCounts = new Map();
 
-  // Prepare next 7 days skeleton
   for (let i = 0; i < 7; i += 1) {
     const d = new Date(today.getTime() + i * msPerDay);
     dailyCounts.set(toISODate(d), {
@@ -186,23 +202,26 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
     });
   }
 
-  activeCards.forEach((card) => {
-    const dueObj = getStartOfDay(new Date(card.due));
+  const pushTrackedItem = ({
+    id,
+    title,
+    listName,
+    dueRaw,
+    assignedMemberIds,
+    url,
+    checklistLabel,
+    description,
+  }) => {
+    const dueObj = getStartOfDay(new Date(dueRaw));
     const dueISO = toISODate(dueObj);
     const diffDays = Math.round((dueObj.getTime() - today.getTime()) / msPerDay);
-    const listName = listMap[card.idList] || 'To Do';
 
     const assignedMembers =
-      Array.isArray(card.idMembers) && card.idMembers.length > 0
-        ? card.idMembers.map((id) => memberById[id]?.name || 'Unassigned')
+      Array.isArray(assignedMemberIds) && assignedMemberIds.length > 0
+        ? assignedMemberIds.map((memberId) => memberById[memberId]?.name || 'Unassigned')
         : ['Unassigned'];
 
     const primaryMember = assignedMembers[0];
-
-    const checklistTotal = card.badges?.checkItems || 0;
-    const checklistDone = card.badges?.checkItemsChecked || 0;
-    const checklistLabel =
-      checklistTotal > 0 ? `${checklistDone} / ${checklistTotal} complete` : '';
 
     let status = 'Upcoming';
     if (diffDays < 0) status = 'Overdue';
@@ -215,9 +234,9 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
           ? 'Today'
           : `${diffDays} ${diffDays === 1 ? 'day' : 'days'}`;
 
-    const normalizedCard = {
-      id: card.id,
-      title: card.name,
+    const normalizedItem = {
+      id,
+      title,
       list: listName,
       member: primaryMember,
       dueDate: formatDateLabel(dueObj),
@@ -225,15 +244,15 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
       daysDelta: Math.abs(diffDays),
       dueInLabel,
       status,
-      url: card.url,
+      url,
       checklist: checklistLabel,
-      description: card.desc || '',
+      description: description || '',
     };
 
     if (diffDays < 0) {
-      overdueCards.push(normalizedCard);
+      overdueCards.push(normalizedItem);
     } else {
-      upcomingCards.push(normalizedCard);
+      upcomingCards.push(normalizedItem);
     }
 
     if (dailyCounts.has(dueISO)) {
@@ -243,7 +262,7 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
     assignedMembers.forEach((memberName) => {
       if (!memberCards[memberName]) memberCards[memberName] = [];
       memberCards[memberName].push({
-        ...normalizedCard,
+        ...normalizedItem,
         member: memberName,
       });
 
@@ -266,19 +285,61 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
         });
       }
       clashBuckets.get(key).cards.push({
-        ...normalizedCard,
+        ...normalizedItem,
         member: memberName,
       });
     });
+  };
+
+  cards.forEach((card) => {
+    const listName = listMap[card.idList] || 'To Do';
+
+    const checklistTotal = card.badges?.checkItems || 0;
+    const checklistDone = card.badges?.checkItemsChecked || 0;
+    const checklistLabel =
+      checklistTotal > 0 ? `${checklistDone} / ${checklistTotal} complete` : '';
+
+    // Track card-level due date if present and incomplete
+    if (card.due && !card.dueComplete) {
+      pushTrackedItem({
+        id: card.id,
+        title: card.name,
+        listName,
+        dueRaw: card.due,
+        assignedMemberIds: card.idMembers,
+        url: card.url,
+        checklistLabel,
+        description: card.desc,
+      });
+    }
+
+    // Track individual checklist item due dates when fetched via Trello REST API
+    if (Array.isArray(card.checklists)) {
+      card.checklists.forEach((checklist) => {
+        (checklist.checkItems || []).forEach((item) => {
+          if (item.due && item.state !== 'complete') {
+            const assignedIds = item.idMember ? [item.idMember] : card.idMembers;
+            pushTrackedItem({
+              id: `chk-${item.id}`,
+              title: `${card.name}: ${item.name}`,
+              listName,
+              dueRaw: item.due,
+              assignedMemberIds: assignedIds,
+              url: card.url,
+              checklistLabel: checklist.name,
+              description: `Checklist item inside "${card.name}" (${checklist.name}).`,
+            });
+          }
+        });
+      });
+    }
   });
 
-  // Finalize pressure chart array
   const pressureData = Array.from(dailyCounts.values()).map((day) => ({
     ...day,
     highPressure: day.count >= highPressureThreshold,
   }));
 
-  // Finalize deadline clashes (2+ cards same member & due date)
   const clashes = Array.from(clashBuckets.values())
     .filter((entry) => entry.cards.length >= 2)
     .map((entry) => ({
@@ -288,7 +349,6 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
     }))
     .sort((a, b) => b.cardCount - a.cardCount || a.dueDateISO.localeCompare(b.dueDateISO));
 
-  // Finalize member workload stats
   const rawMax = boardMembers.reduce(
     (max, m) => Math.max(max, (memberCards[m.name] || []).length),
     0
@@ -318,7 +378,6 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
     .filter((m) => m.totalCards > 0)
     .sort((a, b) => b.totalCards - a.totalCards);
 
-  // Build Key Takeaways dynamically
   const takeaways = [];
   if (members.length > 0) {
     const topMember = members[0];
@@ -328,8 +387,8 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
       icon: 'warning',
       title: 'Highest workload',
       description: memberClash
-        ? `${topMember.name} has ${topMember.totalCards} cards, with a deadline clash on ${memberClash.dueDateLabel}.`
-        : `${topMember.name} currently has the highest load with ${topMember.totalCards} cards.`,
+        ? `${topMember.name} has ${topMember.totalCards} items, with a deadline clash on ${memberClash.dueDateLabel}.`
+        : `${topMember.name} currently has the highest load with ${topMember.totalCards} items.`,
     });
   }
 
@@ -342,7 +401,7 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
       id: 'pressure',
       icon: 'calendar',
       title: 'Next high-pressure day',
-      description: `${peakDay.label} has ${peakDay.count} cards due, the highest in the next 7 days.`,
+      description: `${peakDay.label} has ${peakDay.count} items due, the highest in the next 7 days.`,
     });
   }
 
@@ -365,7 +424,32 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
 }
 
 /**
- * Fetch real board, lists, and cards from the Trello Power-Up iframe client.
+ * Authorize Trello REST API using per-user OAuth (never a hardcoded personal token).
+ */
+export async function authorizeTrelloRestApi(t) {
+  if (!t || !TRELLO_APP_KEY) return false;
+  try {
+    await t.getRestApi().authorize({ scope: 'read' });
+    return await t.getRestApi().isAuthorized();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Check whether the current Trello user has authorized REST API access.
+ */
+export async function isTrelloRestAuthorized(t) {
+  if (!t || !TRELLO_APP_KEY) return false;
+  try {
+    return await t.getRestApi().isAuthorized();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Fetch real board, lists, and cards (plus checklist item due dates when REST-authorized).
  */
 export async function fetchLiveTrelloBoardData(t) {
   const [board, lists, cards] = await Promise.all([
@@ -374,5 +458,30 @@ export async function fetchLiveTrelloBoardData(t) {
     t.cards('id', 'name', 'desc', 'due', 'dueComplete', 'idList', 'idMembers', 'url', 'badges'),
   ]);
 
-  return transformTrelloData({ board, lists, cards });
+  let enrichedCards = cards;
+
+  // If user authorized REST API via their own OAuth token, enrich with checklist items & due dates
+  if (TRELLO_APP_KEY && board?.id) {
+    try {
+      const authorized = await isTrelloRestAuthorized(t);
+      if (authorized) {
+        const token = await t.getRestApi().getToken();
+        if (token) {
+          const url = `https://api.trello.com/1/boards/${encodeURIComponent(
+            board.id
+          )}/cards?checklists=all&fields=id,name,desc,due,dueComplete,idList,idMembers,url,badges&key=${encodeURIComponent(
+            TRELLO_APP_KEY
+          )}&token=${encodeURIComponent(token)}`;
+          const res = await fetch(url);
+          if (res.ok) {
+            enrichedCards = await res.json();
+          }
+        }
+      }
+    } catch {
+      // Fall back gracefully to built-in Power-Up card data
+    }
+  }
+
+  return transformTrelloData({ board, lists, cards: enrichedCards });
 }

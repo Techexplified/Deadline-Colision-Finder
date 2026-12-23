@@ -48,6 +48,9 @@ export default function SettingsView({
   isRefreshing,
   onRefresh,
   onClose,
+  canAuthorizeChecklists,
+  checklistsAuthorized,
+  onAuthorizeChecklists,
 }) {
   return (
     <>
@@ -145,6 +148,40 @@ export default function SettingsView({
           </span>
         </div>
       </section>
+
+      {canAuthorizeChecklists && (
+        <section className="settings-card" aria-labelledby="checklist-sync-heading">
+          <div className="settings-header no-margin" style={{ marginBottom: 0 }}>
+            <div className="settings-header-left">
+              <span className="settings-icon-box">
+                <Calendar size={22} strokeWidth={2} />
+              </span>
+              <div>
+                <h2 id="checklist-sync-heading" className="settings-title">
+                  Checklist Item Due Dates
+                </h2>
+                <p className="settings-desc">
+                  {checklistsAuthorized
+                    ? 'Connected — individual checklist item due dates and assignees are syncing.'
+                    : 'Authorize read-only Trello access to include individual checklist item due dates.'}
+                </p>
+              </div>
+            </div>
+
+            {checklistsAuthorized ? (
+              <span className="badge-pill status-upcoming">Connected</span>
+            ) : (
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={onAuthorizeChecklists}
+              >
+                Authorize Checklists
+              </button>
+            )}
+          </div>
+        </section>
+      )}
     </>
   );
 }
