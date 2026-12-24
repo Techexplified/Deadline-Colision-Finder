@@ -70,7 +70,8 @@
   --radius-pill: 999px;
 
   /* Layout */
-  --sidebar-width: 224px;
+  --sidebar-width: 214px;
+  --content-max-width: 1180px;
 }
 
 *,
@@ -85,6 +86,7 @@ body,
   margin: 0;
   padding: 0;
   min-height: 100%;
+  overflow-x: hidden;
   font-family: var(--font-body);
   color: var(--text-primary);
   background: var(--bg-app);
@@ -279,11 +281,19 @@ select {
 .main-content {
   flex: 1;
   min-width: 0;
-  padding: 22px 28px 34px;
+  padding: 16px 26px 20px;
   background: #fbfefd;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  align-items: stretch;
+  gap: 13px;
+}
+
+.main-content > * {
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin-left: auto;
+  margin-right: auto;
 }
 
 /* ==========================================================================
@@ -349,7 +359,14 @@ select {
   border-radius: 10px;
   background: transparent;
   border: 1px solid transparent;
+  max-width: 260px;
   transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.board-pill span:not(.refresh-status-dot) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .board-pill:hover {
@@ -486,8 +503,8 @@ select {
   flex-direction: row;
   align-items: flex-start;
   justify-content: flex-start;
-  gap: 14px;
-  padding: 16px 18px;
+  gap: 13px;
+  padding: 13px 16px;
 }
 
 .kpi-card.layout-overview .kpi-icon {
@@ -498,12 +515,12 @@ select {
 .kpi-overview-body {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
   min-width: 0;
 }
 
 .kpi-overview-label {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   color: #2c4350;
   white-space: nowrap;
@@ -511,7 +528,7 @@ select {
 
 .kpi-overview-value {
   font-family: var(--font-display);
-  font-size: 30px;
+  font-size: 27px;
   font-weight: 800;
   line-height: 1.05;
   color: var(--text-primary);
@@ -567,16 +584,19 @@ select {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
-  padding: 18px 20px;
+  padding: 15px 18px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .card-heading {
   display: flex;
   align-items: center;
   gap: 9px;
-  margin: 0 0 14px;
+  margin: 0 0 11px;
   font-family: var(--font-display);
-  font-size: 16.5px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--text-primary);
   letter-spacing: -0.015em;
@@ -603,16 +623,12 @@ select {
    Overview Grid
    ========================================================================== */
 
-.overview-mid-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: 16px;
-}
-
+.overview-mid-grid,
 .overview-bot-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
 }
 
 /* Deadline Pressure Bar Chart */
@@ -620,7 +636,7 @@ select {
   display: flex;
   align-items: flex-start;
   gap: 16px;
-  margin-top: 6px;
+  margin-top: 2px;
 }
 
 .bar-chart {
@@ -629,8 +645,8 @@ select {
   display: flex;
   align-items: stretch;
   gap: 10px;
-  height: 204px;
-  padding-top: 28px;
+  height: 174px;
+  padding-top: 22px;
 }
 
 .y-axis {
@@ -638,7 +654,7 @@ select {
   flex-direction: column;
   justify-content: space-between;
   align-items: flex-end;
-  height: 138px;
+  height: 118px;
   font-size: 11.5px;
   font-weight: 500;
   color: #5b717d;
@@ -655,7 +671,7 @@ select {
 
 .bars-plot {
   position: relative;
-  height: 138px;
+  height: 118px;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   align-items: flex-end;
@@ -777,8 +793,8 @@ select {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-top: 32px;
+  gap: 10px;
+  padding-top: 22px;
 }
 
 .legend-item {
@@ -1123,7 +1139,7 @@ select {
 }
 
 .data-table tbody td {
-  padding: 12px 14px;
+  padding: 10px 14px;
   border-bottom: 1px solid #edf3f1;
   color: var(--text-primary);
   vertical-align: middle;
@@ -1170,10 +1186,15 @@ select {
 }
 
 .empty-state {
-  padding: 34px 20px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
   text-align: center;
   color: var(--text-muted);
-  font-size: 13.5px;
+  font-size: 13px;
 }
 
 .empty-state strong {

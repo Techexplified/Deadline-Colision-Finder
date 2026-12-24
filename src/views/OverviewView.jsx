@@ -103,7 +103,7 @@ export default function OverviewView({
           </h2>
 
           {pressureData.length === 0 ? (
-            <div className="empty-state" style={{ padding: '48px 16px' }}>
+            <div className="empty-state">
               <strong>No deadline pressure data</strong>
               <span>Cards with due dates in the next 7 days will appear here.</span>
             </div>
@@ -193,7 +193,7 @@ export default function OverviewView({
           </h2>
 
           {members.length === 0 ? (
-            <div className="empty-state" style={{ padding: '48px 16px' }}>
+            <div className="empty-state">
               <strong>No member workload yet</strong>
               <span>Assigned team members will be summarized here.</span>
             </div>
@@ -258,7 +258,7 @@ export default function OverviewView({
                 {topClashes.length === 0 ? (
                   <tr>
                     <td colSpan={4}>
-                      <div className="empty-state" style={{ padding: '24px 12px' }}>
+                      <div className="empty-state" style={{ padding: '18px 12px' }}>
                         <strong>No deadline clashes found</strong>
                         <span>Overlapping member due dates will appear here.</span>
                       </div>
@@ -301,7 +301,7 @@ export default function OverviewView({
           </h2>
 
           {takeaways.length === 0 ? (
-            <div className="empty-state" style={{ padding: '32px 14px' }}>
+            <div className="empty-state" style={{ padding: '18px 14px' }}>
               <strong>No insights available yet</strong>
               <span>Connect a Trello board to generate deadline takeaways.</span>
             </div>
