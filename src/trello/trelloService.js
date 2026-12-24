@@ -119,7 +119,9 @@ export function initializeTrelloConnector() {
               return t.modal({
                 title: 'Deadline Collision Finder',
                 url: `${window.location.origin}/?modal=true`,
-                fullscreen: true,
+                fullscreen: false,
+                height: 640,
+                accentColor: '#006e56',
               });
             },
           },
@@ -129,7 +131,9 @@ export function initializeTrelloConnector() {
         return t.modal({
           title: 'Deadline Collision Finder — Settings',
           url: `${window.location.origin}/?modal=true&tab=settings`,
-          fullscreen: true,
+          fullscreen: false,
+          height: 640,
+          accentColor: '#006e56',
         });
       },
       'card-badges': function (t) {
