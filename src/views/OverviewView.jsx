@@ -124,10 +124,16 @@ export default function OverviewView({
                       ))}
                     </div>
 
-                    {pressureData.map((bar) => {
+                    {pressureData.map((bar, idx) => {
                       const heightPct = `${(bar.count / maxY) * 100}%`;
                       const isHigh = bar.highPressure ?? bar.count >= threshold;
                       const showTooltip = activeTooltipDate === bar.date;
+                      const edgeClass =
+                        idx === 0
+                          ? 'edge-left'
+                          : idx === pressureData.length - 1
+                            ? 'edge-right'
+                            : '';
                       return (
                         <div
                           key={bar.date}
@@ -143,10 +149,9 @@ export default function OverviewView({
                           >
                             {showTooltip && (
                               <span
-                                className={`bar-tooltip ${isHigh ? '' : 'normal'}`}
-                                style={{ left: '50%', transform: 'translateX(-50%)' }}
+                                className={`bar-tooltip ${isHigh ? '' : 'normal'} ${edgeClass}`}
                               >
-                                {bar.count} cards
+                                {bar.count} {bar.count === 1 ? 'card' : 'cards'}
                               </span>
                             )}
                           </div>
@@ -244,14 +249,14 @@ export default function OverviewView({
             <span>Top Deadline Clashes</span>
           </h2>
 
-          <div className="data-table-wrap">
+          <div className="data-table-wrap overview-clash-table">
             <table className="data-table">
               <thead>
                 <tr>
                   <th>Member</th>
                   <th>Due Date</th>
-                  <th>Cards</th>
-                  <th style={{ width: 32 }} aria-label="View clash" />
+                  <th style={{ textAlign: 'right' }}>Cards</th>
+                  <th className="clash-chevron-col" style={{ width: 28 }} aria-label="View clash" />
                 </tr>
               </thead>
               <tbody>
@@ -273,16 +278,18 @@ export default function OverviewView({
                     >
                       <td>
                         <div className="member-cell">
-                          <Avatar name={clash.member} />
+                          <Avatar name={clash.member} size="sm" />
                           <span>{clash.member}</span>
                         </div>
                       </td>
-                      <td style={{ fontWeight: 500, color: '#1d3644' }}>{clash.dueDateLabel}</td>
-                      <td>
+                      <td className="nowrap-cell" style={{ fontWeight: 500, color: '#1d3644' }}>
+                        {clash.dueDateLabel}
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
                         <CountPill value={clash.cardCount} tone="red" suffix="cards" />
                       </td>
-                      <td style={{ textAlign: 'right', color: '#2b414e' }}>
-                        <ChevronRight size={17} strokeWidth={2.2} />
+                      <td className="clash-chevron-col" style={{ textAlign: 'right', color: '#2b414e' }}>
+                        <ChevronRight size={16} strokeWidth={2.2} />
                       </td>
                     </tr>
                   ))

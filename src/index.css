@@ -107,7 +107,11 @@ select {
 .app-shell {
   display: flex;
   min-height: 100vh;
-  background: var(--bg-app);
+  background: linear-gradient(
+    to right,
+    var(--bg-sidebar) var(--sidebar-width),
+    #fbfefd var(--sidebar-width)
+  );
   position: relative;
 }
 
@@ -712,16 +716,19 @@ select {
 .bar-tooltip {
   position: absolute;
   bottom: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
   background: var(--coral-badge);
   color: #fff;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
-  padding: 4px 9px;
+  padding: 3px 8px;
   border-radius: 7px;
   white-space: nowrap;
   box-shadow: 0 3px 8px rgba(235, 87, 87, 0.28);
   pointer-events: none;
   transition: opacity 0.16s ease, transform 0.16s ease;
+  z-index: 4;
 }
 
 .bar-tooltip::after {
@@ -732,6 +739,28 @@ select {
   transform: translateX(-50%);
   border: 4px solid transparent;
   border-top-color: var(--coral-badge);
+}
+
+.bar-tooltip.edge-left {
+  left: -4px;
+  transform: none;
+}
+
+.bar-tooltip.edge-left::after {
+  left: 16px;
+  transform: none;
+}
+
+.bar-tooltip.edge-right {
+  left: auto;
+  right: -4px;
+  transform: none;
+}
+
+.bar-tooltip.edge-right::after {
+  left: auto;
+  right: 16px;
+  transform: none;
 }
 
 .bar-tooltip.normal {
@@ -1019,27 +1048,33 @@ select {
 .count-pill-red {
   background: #fde0df;
   color: #b82925;
-  padding: 4px 11px;
+  padding: 4px 10px;
   border-radius: var(--radius-pill);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 34px;
+  white-space: nowrap;
 }
 
 .count-pill-amber {
   background: #fef0c7;
   color: #a96707;
-  padding: 4px 11px;
+  padding: 4px 10px;
   border-radius: var(--radius-pill);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 34px;
+  white-space: nowrap;
+}
+
+.nowrap-cell {
+  white-space: nowrap;
 }
 
 /* Due In pills */
@@ -2233,11 +2268,61 @@ select {
     gap: 8px;
     padding: 11px 12px;
   }
+
+  .workload-row {
+    grid-template-columns: 26px minmax(48px, 68px) minmax(60px, 1fr);
+    gap: 7px;
+  }
+
+  .workload-name {
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .overview-clash-table {
+    overflow-x: hidden;
+  }
+
+  .overview-clash-table .data-table th,
+  .overview-clash-table .data-table td {
+    padding: 8px 6px;
+    font-size: 11.5px;
+  }
+
+  .overview-clash-table .member-cell {
+    gap: 6px;
+    font-size: 11.5px;
+  }
+
+  .overview-clash-table .clash-chevron-col {
+    display: none;
+  }
+
+  .overview-clash-table .count-pill-red {
+    padding: 3px 8px;
+    font-size: 10.5px;
+  }
+
+  .takeaway-item {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .takeaway-title {
+    font-size: 12.5px;
+  }
+
+  .takeaway-desc {
+    font-size: 11.5px;
+  }
 }
 
 @media (max-width: 680px) {
   .app-shell {
     flex-direction: column;
+    background: var(--bg-app);
   }
 
   .mobile-topbar {

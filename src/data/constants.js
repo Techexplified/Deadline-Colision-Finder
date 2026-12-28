@@ -17,6 +17,28 @@ export const UNASSIGNED_MEMBER = {
   avatarColor: '#374151',
 };
 
+const AVATAR_PALETTES = [
+  { bg: '#cff5dc', color: '#166534' },
+  { bg: '#d2ecfc', color: '#075985' },
+  { bg: '#fde0df', color: '#991b1b' },
+  { bg: '#fae8be', color: '#92400e' },
+  { bg: '#ede9fe', color: '#6d28d9' },
+];
+
+/**
+ * Deterministic pastel avatar palette per member name so colors match across all views.
+ */
+export function getPaletteForName(name) {
+  if (!name || name === 'Unassigned') {
+    return { bg: UNASSIGNED_MEMBER.avatarBg, color: UNASSIGNED_MEMBER.avatarColor };
+  }
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) {
+    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_PALETTES[hash % AVATAR_PALETTES.length];
+}
+
 export const EMPTY_BOARD_DATA = {
   boardName: 'No Board Connected',
   connected: false,

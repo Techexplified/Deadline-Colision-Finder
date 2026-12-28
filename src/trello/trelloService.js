@@ -1,15 +1,9 @@
+import { getPaletteForName } from '../data/constants.js';
+
 // Trello Power-Up connector + live board data transformer (no dummy data, no hardcoded tokens).
 
 const TRELLO_APP_KEY = import.meta.env.VITE_TRELLO_API_KEY || '';
 const TRELLO_APP_NAME = 'Deadline Collision Finder';
-
-const AVATAR_PALETTES = [
-  { bg: '#cff5dc', color: '#166534' },
-  { bg: '#d2ecfc', color: '#075985' },
-  { bg: '#fde0df', color: '#991b1b' },
-  { bg: '#fae8be', color: '#92400e' },
-  { bg: '#ede9fe', color: '#6d28d9' },
-];
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -35,10 +29,6 @@ function formatDateFull(date) {
 
 function formatShortDay(date) {
   return `${SHORT_MONTHS[date.getMonth()]} ${date.getDate()}`;
-}
-
-function getMemberPalette(index) {
-  return AVATAR_PALETTES[index % AVATAR_PALETTES.length];
 }
 
 function getInitials(fullName) {
@@ -174,12 +164,13 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
 
   const listMap = Object.fromEntries(lists.map((l) => [l.id, l.name]));
 
-  const boardMembers = (board?.members || []).map((m, idx) => {
-    const palette = getMemberPalette(idx);
+  const boardMembers = (board?.members || []).map((m) => {
     const fullName = m.fullName || m.username || 'Member';
+    const shortName = fullName.split(' ')[0];
+    const palette = getPaletteForName(shortName);
     return {
       id: m.id,
-      name: fullName.split(' ')[0],
+      name: shortName,
       fullName,
       initial: m.initials ? m.initials.charAt(0).toUpperCase() : getInitials(fullName),
       avatarBg: palette.bg,
@@ -199,11 +190,12 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
     if (!id) return null;
     if (memberById.has(id)) return memberById.get(id);
 
-    const palette = getMemberPalette(memberById.size);
     const fullName = memberObjOrId.fullName || memberObjOrId.username || 'Member';
+    const shortName = fullName.split(' ')[0];
+    const palette = getPaletteForName(shortName);
     const created = {
       id,
-      name: fullName.split(' ')[0],
+      name: shortName,
       fullName,
       initial: memberObjOrId.initials
         ? memberObjOrId.initials.charAt(0).toUpperCase()
@@ -446,8 +438,8 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
       icon: 'warning',
       title: 'Highest workload',
       description: memberClash
-        ? `${topMember.name} has ${topMember.totalCards} items, with a deadline clash on ${memberClash.dueDateLabel}.`
-        : `${topMember.name} currently has the highest load with ${topMember.totalCards} items.`,
+        ? `${topMember.name} has ${topMember.totalCards} card${topMember.totalCards === 1 ? '' : 's'}, with a deadline clash on ${memberClash.dueDateLabel}.`
+        : `${topMember.name} currently has the highest load with ${topMember.totalCards} card${topMember.totalCards === 1 ? '' : 's'}.`,
     });
   }
 
@@ -460,7 +452,7 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
       id: 'pressure',
       icon: 'calendar',
       title: 'Next high-pressure day',
-      description: `${peakDay.label} has ${peakDay.count} items due, the highest in the next 7 days.`,
+      description: `${peakDay.label} has ${peakDay.count} card${peakDay.count === 1 ? '' : 's'} due, the highest in the next 7 days.`,
     });
   }
 
