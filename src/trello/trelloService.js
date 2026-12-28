@@ -187,7 +187,34 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
     };
   });
 
-  const memberById = Object.fromEntries(boardMembers.map((m) => [m.id, m]));
+  const memberById = new Map(boardMembers.map((m) => [m.id, m]));
+
+  const ensureMemberRecord = (memberObjOrId) => {
+    if (!memberObjOrId) return null;
+    if (typeof memberObjOrId === 'string') {
+      if (memberById.has(memberObjOrId)) return memberById.get(memberObjOrId);
+      return null;
+    }
+    const id = memberObjOrId.id || memberObjOrId.username || memberObjOrId.fullName;
+    if (!id) return null;
+    if (memberById.has(id)) return memberById.get(id);
+
+    const palette = getMemberPalette(memberById.size);
+    const fullName = memberObjOrId.fullName || memberObjOrId.username || 'Member';
+    const created = {
+      id,
+      name: fullName.split(' ')[0],
+      fullName,
+      initial: memberObjOrId.initials
+        ? memberObjOrId.initials.charAt(0).toUpperCase()
+        : getInitials(fullName),
+      avatarBg: palette.bg,
+      avatarColor: palette.color,
+    };
+    boardMembers.push(created);
+    memberById.set(id, created);
+    return created;
+  };
 
   const overdueCards = [];
   const upcomingCards = [];
@@ -211,20 +238,39 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
     title,
     listName,
     dueRaw,
+    assignedMembersList,
     assignedMemberIds,
     url,
     checklistLabel,
     description,
   }) => {
-    const dueObj = getStartOfDay(new Date(dueRaw));
+    const parsedDue = new Date(dueRaw);
+    if (Number.isNaN(parsedDue.getTime())) return;
+
+    const dueObj = getStartOfDay(parsedDue);
     const dueISO = toISODate(dueObj);
     const diffDays = Math.round((dueObj.getTime() - today.getTime()) / msPerDay);
 
-    const assignedMembers =
-      Array.isArray(assignedMemberIds) && assignedMemberIds.length > 0
-        ? assignedMemberIds.map((memberId) => memberById[memberId]?.name || 'Unassigned')
-        : ['Unassigned'];
+    // Support both Trello Power-Up `card.members` (objects) and REST API `card.idMembers` (IDs)
+    const resolvedNames = [];
+    if (Array.isArray(assignedMembersList) && assignedMembersList.length > 0) {
+      assignedMembersList.forEach((m) => {
+        const rec = ensureMemberRecord(m);
+        if (rec?.name && !resolvedNames.includes(rec.name)) {
+          resolvedNames.push(rec.name);
+        }
+      });
+    }
+    if (resolvedNames.length === 0 && Array.isArray(assignedMemberIds) && assignedMemberIds.length > 0) {
+      assignedMemberIds.forEach((memberId) => {
+        const rec = ensureMemberRecord(memberId);
+        if (rec?.name && !resolvedNames.includes(rec.name)) {
+          resolvedNames.push(rec.name);
+        }
+      });
+    }
 
+    const assignedMembers = resolvedNames.length > 0 ? resolvedNames : ['Unassigned'];
     const primaryMember = assignedMembers[0];
 
     let status = 'Upcoming';
@@ -295,8 +341,12 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
     });
   };
 
+  let totalTrackedDueItems = 0;
+
   cards.forEach((card) => {
-    const listName = listMap[card.idList] || 'To Do';
+    if (!card || card.closed) return;
+
+    const listName = listMap[card.idList] || card.listName || 'To Do';
 
     const checklistTotal = card.badges?.checkItems || 0;
     const checklistDone = card.badges?.checkItemsChecked || 0;
@@ -305,11 +355,13 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
 
     // Track card-level due date if present and incomplete
     if (card.due && !card.dueComplete) {
+      totalTrackedDueItems += 1;
       pushTrackedItem({
         id: card.id,
         title: card.name,
         listName,
         dueRaw: card.due,
+        assignedMembersList: card.members,
         assignedMemberIds: card.idMembers,
         url: card.url,
         checklistLabel,
@@ -317,17 +369,20 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
       });
     }
 
-    // Track individual checklist item due dates when fetched via Trello REST API
+    // Track individual checklist item due dates (from t.cards('all') or Trello REST API)
     if (Array.isArray(card.checklists)) {
       card.checklists.forEach((checklist) => {
         (checklist.checkItems || []).forEach((item) => {
           if (item.due && item.state !== 'complete') {
+            totalTrackedDueItems += 1;
             const assignedIds = item.idMember ? [item.idMember] : card.idMembers;
+            const assignedObjs = !item.idMember ? card.members : undefined;
             pushTrackedItem({
               id: `chk-${item.id}`,
               title: `${card.name}: ${item.name}`,
               listName,
               dueRaw: item.due,
+              assignedMembersList: assignedObjs,
               assignedMemberIds: assignedIds,
               url: card.url,
               checklistLabel: checklist.name,
@@ -415,6 +470,8 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
   return {
     boardName: board?.name || 'Trello Board',
     connected: true,
+    totalBoardCards: cards.filter((c) => c && !c.closed).length,
+    totalTrackedDueItems,
     lastSynced: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     highPressureThreshold,
     members,
@@ -454,15 +511,50 @@ export async function isTrelloRestAuthorized(t) {
 
 /**
  * Fetch real board, lists, and cards (plus checklist item due dates when REST-authorized).
+ * Uses `all` with safe field fallbacks so unsupported fields never abort card loading.
  */
+async function safeFetchCards(t) {
+  try {
+    return await t.cards('all');
+  } catch (err) {
+    console.warn('[DCF] t.cards("all") failed, trying safe fields:', err);
+  }
+  try {
+    return await t.cards('id', 'name', 'desc', 'due', 'dueComplete', 'idList', 'members', 'url', 'badges', 'closed');
+  } catch (err) {
+    console.warn('[DCF] t.cards(safe fields) failed, trying minimal fields:', err);
+  }
+  return t.cards('id', 'name', 'due', 'idList', 'members', 'url');
+}
+
 export async function fetchLiveTrelloBoardData(t) {
-  const [board, lists, cards] = await Promise.all([
-    t.board('id', 'name', 'members'),
-    t.lists('id', 'name'),
-    t.cards('id', 'name', 'desc', 'due', 'dueComplete', 'idList', 'idMembers', 'url', 'badges'),
+  const [boardRes, listsRes, cardsRes] = await Promise.allSettled([
+    t.board('all').catch(() => t.board('id', 'name', 'members')),
+    t.lists('all').catch(() => t.lists('id', 'name')),
+    safeFetchCards(t),
   ]);
 
-  let enrichedCards = cards;
+  const board = boardRes.status === 'fulfilled' ? boardRes.value : {};
+  const lists = listsRes.status === 'fulfilled' && Array.isArray(listsRes.value) ? listsRes.value : [];
+  let cards = cardsRes.status === 'fulfilled' && Array.isArray(cardsRes.value) ? cardsRes.value : [];
+
+  if (cardsRes.status === 'rejected') {
+    console.error('[DCF] Failed to load cards from Trello:', cardsRes.reason);
+  }
+
+  // Fallback: if Trello returned cards nested inside lists, flatten them
+  if (cards.length === 0 && lists.length > 0) {
+    const nestedCards = lists.flatMap((list) =>
+      (list.cards || []).map((c) => ({
+        ...c,
+        idList: c.idList || list.id,
+        listName: list.name,
+      }))
+    );
+    if (nestedCards.length > 0) {
+      cards = nestedCards;
+    }
+  }
 
   // If user authorized REST API via their own OAuth token, enrich with checklist items & due dates
   if (TRELLO_APP_KEY && board?.id) {
@@ -473,19 +565,23 @@ export async function fetchLiveTrelloBoardData(t) {
         if (token) {
           const url = `https://api.trello.com/1/boards/${encodeURIComponent(
             board.id
-          )}/cards?checklists=all&fields=id,name,desc,due,dueComplete,idList,idMembers,url,badges&key=${encodeURIComponent(
+          )}/cards?checklists=all&fields=id,name,desc,due,dueComplete,closed,idList,idMembers,url,badges&key=${encodeURIComponent(
             TRELLO_APP_KEY
           )}&token=${encodeURIComponent(token)}`;
           const res = await fetch(url);
           if (res.ok) {
-            enrichedCards = await res.json();
+            cards = await res.json();
           }
         }
       }
-    } catch {
-      // Fall back gracefully to built-in Power-Up card data
+    } catch (err) {
+      console.warn('[DCF] REST API checklist enrichment skipped:', err);
     }
   }
 
-  return transformTrelloData({ board, lists, cards: enrichedCards });
+  const result = transformTrelloData({ board, lists, cards });
+  console.info(
+    `[DCF] Synced "${result.boardName}": ${result.totalBoardCards} open cards, ${result.totalTrackedDueItems} tracked due items.`
+  );
+  return result;
 }

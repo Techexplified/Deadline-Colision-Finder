@@ -133,18 +133,19 @@ export default function App({
           const updated = await onSyncBoard();
           if (updated) {
             setBoardData(updated);
+            if (!silent) {
+              const total = updated.totalBoardCards ?? 0;
+              const tracked = updated.totalTrackedDueItems ?? 0;
+              showToast(`Synced ${total} card${total === 1 ? '' : 's'} (${tracked} with due date)`);
+            }
           }
           setLastRefreshedLabel(formatCurrentTime());
-          if (!silent) {
-            showToast('Board checklist data refreshed');
-          }
         } else if (!silent) {
           showToast('No Trello board connected yet');
         }
-      } catch {
-        if (!silent) {
-          showToast('Failed to refresh board data');
-        }
+      } catch (err) {
+        console.error('[DCF] Sync failed:', err);
+        showToast('Failed to load cards from Trello');
       } finally {
         setTimeout(() => setIsRefreshing(false), 350);
       }
