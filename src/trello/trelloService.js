@@ -484,16 +484,52 @@ export function transformTrelloData({ board, lists = [], cards = [] }) {
   };
 }
 
+const SETTINGS_KEY = 'dcfSettings';
+
+/**
+ * Load per-member settings persisted in Trello storage (works across devices & modal reloads).
+ */
+export async function loadTrelloSettings(t) {
+  if (!t || typeof t.get !== 'function') return null;
+  try {
+    const saved = await t.get('member', 'private', SETTINGS_KEY);
+    return saved && typeof saved === 'object' ? saved : null;
+  } catch (err) {
+    console.warn('[DCF] Could not load Trello settings:', err);
+    return null;
+  }
+}
+
+/**
+ * Save per-member settings to Trello storage.
+ */
+export async function saveTrelloSettings(t, partial) {
+  if (!t || typeof t.set !== 'function') return false;
+  try {
+    const current = (await loadTrelloSettings(t)) || {};
+    const next = { ...current, ...partial };
+    await t.set('member', 'private', SETTINGS_KEY, next);
+    return true;
+  } catch (err) {
+    console.warn('[DCF] Could not save Trello settings:', err);
+    return false;
+  }
+}
+
 /**
  * Authorize Trello REST API using per-user OAuth (never a hardcoded personal token).
  */
 export async function authorizeTrelloRestApi(t) {
-  if (!t || !TRELLO_APP_KEY) return false;
+  if (!t || !TRELLO_APP_KEY) {
+    return { ok: false, error: 'Missing VITE_TRELLO_API_KEY configuration.' };
+  }
   try {
-    await t.getRestApi().authorize({ scope: 'read' });
-    return await t.getRestApi().isAuthorized();
-  } catch {
-    return false;
+    await t.getRestApi().authorize({ scope: 'read', expiration: 'never' });
+    const authorized = await t.getRestApi().isAuthorized();
+    return { ok: authorized, error: authorized ? null : 'Authorization was cancelled.' };
+  } catch (err) {
+    console.error('[DCF] REST API authorize error:', err);
+    return { ok: false, error: err?.message || 'Authorization failed. Check Allowed Origins in Trello Admin.' };
   }
 }
 

@@ -13,6 +13,8 @@ import {
   authorizeTrelloRestApi,
   hasTrelloAppKey,
   isTrelloRestAuthorized,
+  loadTrelloSettings,
+  saveTrelloSettings,
 } from './trello/trelloService.js';
 
 const STORAGE_KEYS = {
@@ -72,6 +74,7 @@ export default function App({
   const [selectedCard, setSelectedCard] = useState(null);
   const [toast, setToast] = useState(null);
   const [checklistsAuthorized, setChecklistsAuthorized] = useState(false);
+  const [isAuthorizingChecklists, setIsAuthorizingChecklists] = useState(false);
 
   const [clashFocusId, setClashFocusId] = useState(null);
   const [memberFocusId, setMemberFocusId] = useState(null);
@@ -94,12 +97,15 @@ export default function App({
     };
   }, []);
 
-  const handleChangeDefaultView = (viewId) => {
+  const handleChangeDefaultView = async (viewId) => {
     setDefaultView(viewId);
     try {
       window.localStorage.setItem(STORAGE_KEYS.defaultView, viewId);
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage quota errors inside cross-origin iframes
+    }
+    if (trelloClient) {
+      await saveTrelloSettings(trelloClient, { defaultView: viewId });
     }
     const labelMap = {
       overview: 'Overview',
@@ -107,20 +113,21 @@ export default function App({
       members: 'By Member',
       overdue: 'Overdue & Upcoming',
     };
-    showToast(`Default view set to ${labelMap[viewId] || viewId}`);
+    showToast(`Default view saved: ${labelMap[viewId] || viewId}`);
   };
 
-  const handleToggleAutoRefresh = () => {
-    setAutoRefresh((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(STORAGE_KEYS.autoRefresh, String(next));
-      } catch {
-        // Ignore storage errors
-      }
-      showToast(next ? 'Auto Refresh enabled' : 'Auto Refresh paused');
-      return next;
-    });
+  const handleToggleAutoRefresh = async () => {
+    const next = !autoRefresh;
+    setAutoRefresh(next);
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.autoRefresh, String(next));
+    } catch {
+      // Ignore storage errors inside cross-origin iframes
+    }
+    if (trelloClient) {
+      await saveTrelloSettings(trelloClient, { autoRefresh: next });
+    }
+    showToast(next ? 'Auto Refresh enabled' : 'Auto Refresh paused');
   };
 
   const handleRefresh = useCallback(
@@ -158,21 +165,43 @@ export default function App({
   useEffect(() => {
     if (initialLoadRef.current || typeof onSyncBoard !== 'function') return;
     initialLoadRef.current = true;
-    if (trelloClient && hasTrelloAppKey()) {
-      isTrelloRestAuthorized(trelloClient).then((ok) => setChecklistsAuthorized(ok));
+
+    if (trelloClient) {
+      loadTrelloSettings(trelloClient).then((saved) => {
+        if (!saved) return;
+        if (VALID_VIEWS.includes(saved.defaultView)) {
+          setDefaultView(saved.defaultView);
+          if (!VALID_VIEWS.includes(initialViewOverride)) {
+            setActiveView(saved.defaultView);
+          }
+        }
+        if (typeof saved.autoRefresh === 'boolean') {
+          setAutoRefresh(saved.autoRefresh);
+        }
+      });
+
+      if (hasTrelloAppKey()) {
+        isTrelloRestAuthorized(trelloClient).then((ok) => setChecklistsAuthorized(ok));
+      }
     }
+
     handleRefresh(true);
-  }, [onSyncBoard, handleRefresh, trelloClient]);
+  }, [onSyncBoard, handleRefresh, trelloClient, initialViewOverride]);
 
   const handleAuthorizeChecklists = async () => {
-    if (!trelloClient) return;
-    const ok = await authorizeTrelloRestApi(trelloClient);
-    setChecklistsAuthorized(ok);
-    if (ok) {
-      showToast('Checklist sync authorized');
-      handleRefresh(false);
-    } else {
-      showToast('Authorization was cancelled');
+    if (!trelloClient || isAuthorizingChecklists) return;
+    setIsAuthorizingChecklists(true);
+    try {
+      const result = await authorizeTrelloRestApi(trelloClient);
+      setChecklistsAuthorized(result.ok);
+      if (result.ok) {
+        showToast('Checklist sync authorized');
+        handleRefresh(false);
+      } else {
+        showToast(result.error || 'Authorization was cancelled');
+      }
+    } finally {
+      setIsAuthorizingChecklists(false);
     }
   };
 
@@ -332,6 +361,7 @@ export default function App({
             onClose={handleClosePowerUp}
             canAuthorizeChecklists={Boolean(trelloClient) && hasTrelloAppKey()}
             checklistsAuthorized={checklistsAuthorized}
+            isAuthorizingChecklists={isAuthorizingChecklists}
             onAuthorizeChecklists={handleAuthorizeChecklists}
           />
         )}

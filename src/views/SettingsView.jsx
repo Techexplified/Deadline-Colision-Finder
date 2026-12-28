@@ -50,6 +50,7 @@ export default function SettingsView({
   onClose,
   canAuthorizeChecklists,
   checklistsAuthorized,
+  isAuthorizingChecklists,
   onAuthorizeChecklists,
 }) {
   return (
@@ -175,8 +176,9 @@ export default function SettingsView({
                 type="button"
                 className="btn-primary"
                 onClick={onAuthorizeChecklists}
+                disabled={isAuthorizingChecklists}
               >
-                Authorize Checklists
+                {isAuthorizingChecklists ? 'Authorizing...' : 'Authorize Checklists'}
               </button>
             )}
           </div>

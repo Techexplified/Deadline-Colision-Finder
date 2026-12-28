@@ -1748,7 +1748,7 @@ select {
   border: 1px solid var(--border-card);
   border-radius: 16px;
   box-shadow: var(--shadow-card);
-  padding: 20px 22px;
+  padding: 16px 18px;
 }
 
 .settings-header {
@@ -2012,6 +2012,11 @@ select {
 
 .btn-primary:hover {
   background: #005845;
+}
+
+.btn-primary:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .btn-secondary {
