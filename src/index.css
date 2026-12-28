@@ -106,7 +106,10 @@ select {
 
 .app-shell {
   display: flex;
+  width: 100%;
+  max-width: 100%;
   min-height: 100vh;
+  overflow-x: hidden;
   background: linear-gradient(
     to right,
     var(--bg-sidebar) var(--sidebar-width),
@@ -123,9 +126,8 @@ select {
   border-right: 1px solid #e1efe9;
   display: flex;
   flex-direction: column;
-  position: sticky;
-  top: 0;
-  height: 100vh;
+  position: relative;
+  min-height: 100vh;
   overflow: hidden;
   z-index: 30;
 }
@@ -2227,34 +2229,42 @@ select {
 
   .overview-mid-grid,
   .overview-bot-grid {
-    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-    gap: 10px;
+    grid-template-columns: 1fr;
+    gap: 12px;
   }
 
   .chart-wrap {
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .chart-legend {
     flex-direction: row;
-    width: auto;
-    padding-top: 0;
+    align-items: flex-start;
     gap: 14px;
   }
 
+  .chart-legend {
+    flex-direction: column;
+    width: 108px;
+    padding-top: 20px;
+    gap: 10px;
+  }
+
   .bar-chart {
-    height: 148px;
-    padding-top: 16px;
+    height: 162px;
+    padding-top: 20px;
   }
 
   .y-axis,
   .bars-plot {
-    height: 98px;
+    height: 108px;
+  }
+
+  .bars-plot,
+  .x-axis {
+    gap: 8px;
+    padding-left: 4px;
+    padding-right: 4px;
   }
 
   .board-pill {
-    max-width: 150px;
+    max-width: 160px;
     font-size: 12px;
     padding: 5px 8px;
   }
@@ -2270,52 +2280,52 @@ select {
   }
 
   .workload-row {
-    grid-template-columns: 26px minmax(48px, 68px) minmax(60px, 1fr);
-    gap: 7px;
+    grid-template-columns: 28px minmax(64px, 90px) minmax(0, 1fr);
+    gap: 10px;
   }
 
   .workload-name {
-    font-size: 12px;
+    font-size: 13px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .overview-clash-table {
-    overflow-x: hidden;
+    overflow-x: auto;
   }
 
   .overview-clash-table .data-table th,
   .overview-clash-table .data-table td {
-    padding: 8px 6px;
-    font-size: 11.5px;
-  }
-
-  .overview-clash-table .member-cell {
-    gap: 6px;
-    font-size: 11.5px;
-  }
-
-  .overview-clash-table .clash-chevron-col {
-    display: none;
-  }
-
-  .overview-clash-table .count-pill-red {
-    padding: 3px 8px;
-    font-size: 10.5px;
-  }
-
-  .takeaway-item {
-    padding: 10px 12px;
-    gap: 10px;
-  }
-
-  .takeaway-title {
+    padding: 9px 10px;
     font-size: 12.5px;
   }
 
-  .takeaway-desc {
+  .overview-clash-table .member-cell {
+    gap: 8px;
+    font-size: 12.5px;
+  }
+
+  .overview-clash-table .clash-chevron-col {
+    display: table-cell;
+  }
+
+  .overview-clash-table .count-pill-red {
+    padding: 4px 10px;
     font-size: 11.5px;
+  }
+
+  .takeaway-item {
+    padding: 12px 14px;
+    gap: 12px;
+  }
+
+  .takeaway-title {
+    font-size: 13px;
+  }
+
+  .takeaway-desc {
+    font-size: 12.5px;
   }
 }
 
