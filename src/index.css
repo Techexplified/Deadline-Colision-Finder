@@ -523,7 +523,7 @@ select {
   font-size: 12.5px;
   font-weight: 600;
   color: #2c4350;
-  white-space: nowrap;
+  line-height: 1.2;
 }
 
 .kpi-overview-value {
@@ -2137,17 +2137,18 @@ select {
   }
 
   .kpi-card.layout-overview {
-    padding: 10px 10px;
-    gap: 8px;
+    padding: 10px 9px;
+    gap: 7px;
   }
 
   .kpi-card.layout-overview .kpi-icon svg {
-    width: 20px;
-    height: 20px;
+    width: 19px;
+    height: 19px;
   }
 
   .kpi-overview-label {
-    font-size: 10.5px;
+    font-size: 10px;
+    line-height: 1.2;
   }
 
   .kpi-overview-value {
